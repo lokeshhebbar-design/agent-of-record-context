@@ -84,6 +84,14 @@ Used wherever supporting evidence is required.
 ### Name fields
 Always split into: First name · MI (middle initial) · Last name — never a single full-name field.
 
+### Master checkbox + sub-items (disclosure acknowledgement)
+Used for health and criminal history sections in the quoter. Different from a standard multi-select checkbox group.
+
+- A single "Do any of the following apply?" master checkbox gates a list of sub-items
+- User checks master first; sub-items describe what they are confirming
+- This is a disclosure acknowledgement, not a multi-select input
+- New conditions added to these sections must fit this pattern — do not convert to individual checkboxes
+
 ---
 
 ## Navigation Patterns
@@ -99,6 +107,21 @@ Every step has two actions:
 - "Back" text link, top-left of form
 - Not a browser back — it navigates to the previous step within the wizard
 - Always visible, including on Step 1 (returns to entry point)
+
+### Suppressed back navigation (compliance gates)
+Some screens intentionally remove back navigation. Use this pattern only for compliance gates — screens where the agent must make an irreversible acknowledgement.
+
+**When to suppress back nav:**
+- Agent Assisted Application / Pledge page
+- Any screen where completing the action is a formal compliance commitment
+
+**Implementation:**
+- Remove "Back" link entirely (do not grey it out)
+- Top nav: notification bell + chat icon + settings gear only — no ← Back
+- Agent must either complete the action or abandon the flow entirely
+- Never suppress back nav on informational screens or form steps
+
+**Why:** The pledge is a compliance gate. Allowing agents to navigate back would imply the commitment is optional. Chargeback and fraud consequences are stated explicitly on this screen.
 
 ---
 
@@ -187,6 +210,15 @@ Used across AAA Direct and Quoter flows to communicate contracting, licensing, o
 
 **Rule:** Never use a modal or toast for contracting/compliance alerts — always use the inline banner so context is preserved.
 
+### Compliance email warning banner (amber variant)
+A specific variant used on the Share Quote page. Different in intent from contracting/license banners — it warns about fraud risk, not a current blocking state.
+
+- Colour: amber (same orange family but used for a pre-emptive fraud warning, not a current issue)
+- Placement: below the CTAs on the Share Quote form
+- Never dismissible
+- Copy: "Please make sure that you use the client's email address when filling out the application. Use of an email address other than the client's email may result in coverage being declined or canceled."
+- **Rule:** Any feature that collects or pre-fills email in the Share Quote flow must preserve this warning. It is a carrier compliance requirement.
+
 ---
 
 ## Two-Panel Quoter Layout
@@ -195,15 +227,21 @@ Used in the Quoter flow (PA, SITL, Non-SITL).
 
 **Left panel — Primary recommendation**
 - Label: "Most Likely To Be Approved"
-- Product name + description
-- Coverage slider (amount + term)
-- Estimated rates: Coverage amount, Monthly premium, Mo/Yr breakdown
-- Primary CTA: "Make quote to client"
+- Product name + "Read description" drawer toggle
+- Coverage / Premium tab toggle (see Coverage/Premium Tab Toggle below)
+- Coverage slider (Min $100 — Max $2M) or Premium slider (Min $100 — Max $800)
+- Policy Term selector
+- Estimated Quote: coverage, term, monthly premium, daily/weekly rates
+- Agent 1st Year Earning — always surfaced alongside customer quote data
+- Included benefits
+- CTAs: "Share quote to client" | "Start application"
 
 **Right panel — Backup products**
 - Label: "Backup Products"
-- Product name + brief rationale copy
-- No CTA — informational only
+- Explanatory copy about Ethos's automatic routing logic
+- Backup product accordion (each product expandable with same fields as primary)
+- "How does Ethos product routing work?" expandable section with 4-step routing diagram
+- No primary CTA — informational only
 
 **When quoter is blocked:**
 - Alert banner appears at top
@@ -212,6 +250,53 @@ Used in the Quoter flow (PA, SITL, Non-SITL).
 - Right panel unchanged
 
 **Design principle:** Always show the recommendation even in blocked states — the agent should understand what they'd be quoting, even if they can't act yet.
+
+### Coverage/Premium tab toggle
+On the primary product card, two tabs invert the input/output relationship:
+
+| Tab | Agent inputs | Output shown |
+|---|---|---|
+| Coverage | Coverage amount (slider) | Estimated monthly premium |
+| Premium | Monthly premium budget (slider) | Resulting coverage amount |
+
+Both tabs show the same Estimated Quote summary block below — only the slider input changes. New quote interactions should respect this dual-axis entry pattern. Do not collapse to a single input direction.
+
+### Backup Products accordion + routing diagram
+The right panel always shows backup products as an accordion, not a flat list:
+
+- Each product is collapsed by default; expands to show the same quote fields as the primary
+- "How does Ethos product routing work?" is a separate expandable section at the bottom of the panel
+- The routing diagram is a 4-step horizontal flow: start application → complete disclosures → Ethos finds eligible product → Ethos delivers approved product
+- "Most Likely To Be Approved" is a confidence signal, not a guarantee — copy in new features should never imply certainty of approval
+
+---
+
+## Completion Score Widget
+
+Used on the Quote Form (right panel) to drive quote accuracy, not eligibility.
+
+**Structure:**
+- Donut chart (teal fill) fills progressively as fields are completed
+- 20% shown with minimal fields (Gender + Birthdate only)
+- Label: "Completion score / Customize the policy for your customer."
+- Tip text (static): "Answer as many questions as possible to get higher accuracy in the quote."
+
+**Design principle:** Framed as accuracy improvement, not a blocking requirement. "Get quote now" CTA can be enabled without 100% completion. Do not use error states or red indicators on this widget — it should feel motivating, not punishing.
+
+**When to use:** Any quote or data collection flow where optional fields improve output quality but are not required to proceed.
+
+---
+
+## Persistent Customer Info Bar
+
+Used on the Quote Result page. Summarises all quote inputs in a compact bar so the agent retains context while reviewing results.
+
+**Contents:**
+- All quote inputs (Gender, DOB, Residence, Health class, Credit estimate, Smoking status)
+- "Edit quote info" link — returns to quote form to modify inputs without losing the result page
+- External reference link (e.g. "Ethos underwriting & Product Guidelines ↗")
+
+**Design principle:** When a results page is generated from a multi-field form, always show a persistent summary of the inputs above the results. This prevents agents from losing track of what combination of inputs produced the quote. The "Edit" affordance must be inline — not buried in a settings panel.
 
 ---
 
@@ -329,7 +414,7 @@ Used when AgentSync cannot confirm the agent's license at the time of submission
 
 **Two variants on Final Look:**
 
-**1. License check failed (agent not licensed)**
+**1. License check failed (agent not licensed or wrong LOA)**
 - Copy: "License Check Failed: We are unable to submit this application because we could not confirm your license in this application's state. Please contact [support email] for assistance."
 - Submit button: disabled
 - Link to FAQs
@@ -384,14 +469,73 @@ Used in Settings → Carrier Contracting and wherever agent contracting status i
 | Not initiated | Black / neutral | "Not initiated" |
 | Started | Blue | "Started" |
 | Submitted | Dark blue | "Submitted" |
-| Active | Green | "Active" |
-| Inactive | Red | "Inactive" |
+| Active / Contracted | Green | "Active" |
+| Inactive / Declined | Red | "Inactive" |
 | Carrier Ineligible | Grey | "Not available" |
 | Terminated | Grey | "Not available" |
 
 **Rule:** "Carrier Ineligible" and "Terminated" both show as "Not available" to agents — the internal distinction is system-only. Never expose the reason code directly in the UI without a support path.
 
 **NPN field:** Uneditable once verified. Never show an editable NPN field to a verified agent.
+
+---
+
+## Compensation Blocked State Pattern
+
+Used in Customer 360 when an agent's compensation for a policy is on hold. Different from a general alert banner — it's a structured reason + resolution display.
+
+**Structure:**
+- Status badge: "Blocked" (red)
+- Reason label (plain language) — see reason list below
+- Resolution instruction or next step
+
+**Reason display rules:**
+| Reason shown | Internal cause | Resolution displayed |
+|---|---|---|
+| AOR incomplete | Agent of Record contracting not completed | "Submit the GCR form to complete contracting" |
+| License issue | Agent not licensed in policy state at activation | "Contact support for assistance" |
+| Tax info missing | Agent hasn't submitted tax details | "Complete your tax information in Routable" |
+| Payment setup pending | Agent hasn't accepted Routable invite | "Accept your Routable payment invite" |
+| Terms missing | Compensation terms not on file | "Contact your agency or Ethos Ops" |
+| Under investigation | Policy or agent flagged by Risk/Legal | "Await resolution — no action available" |
+
+**Rules:**
+- Always show the reason — never just "blocked" with no context
+- Always show the resolution step, even if it's "contact support"
+- Never surface the internal status code (e.g. "AOR_INCOMPLETE") — translate to plain language
+- Investigation holds should not show a resolution path (agent cannot self-serve out of it)
+
+---
+
+## Compensation Timeline View Pattern
+
+Used in Customer 360 to show the chronological history of compensation status changes for a policy.
+
+**Structure:**
+- Vertical timeline, most recent at top
+- Each entry: timestamp + status change description
+- Role-based visibility:
+  - Writing agent: sees own timeline only
+  - Upline: toggle between "My compensation" and "[Downline agent name]'s compensation"
+
+**Design principle:** This view exists to replace agent support calls about payment status. Every status change that impacts compensation — blocks, unblocks, chargebacks, adjustments — must appear as a timestamped entry. No silent state changes.
+
+---
+
+## Data Refresh Lag Pattern
+
+Used wherever Customer 360 or carrier-sourced data is displayed. Data is not real-time.
+
+**Rules:**
+- Always show a "last refreshed" timestamp on screens with non-real-time data
+- Default refresh cadence: ~6 hours
+- TruStage policy data has an additional 2-business-day delay — note this explicitly on TruStage-specific screens
+- Never imply live data when it isn't — use "as of [timestamp]" not "current status"
+- If an agent action could have changed the state since last refresh, show a "Refresh" control
+
+**Copy pattern:**
+> "Last updated [time]. Data refreshes approximately every 6 hours."
+> For TruStage: "TruStage policy data may be delayed up to 2 business days."
 
 ---
 
@@ -403,6 +547,7 @@ Used in Settings → Carrier Contracting and wherever agent contracting status i
 | In progress | Fields partially filled, Save available |
 | Conditional reveal | Sub-fields shown after Yes selection |
 | Field disabled | Grey, non-interactive (e.g. SSN before prereqs met) |
+| Field dependency | Field locked until prerequisite field is completed (e.g. Health class until Smoking selected) — placeholder explains the dependency |
 | Upload pending | File uploading |
 | Upload success | File confirmed, green icon |
 | Upload failed | File rejected, red icon |
@@ -411,10 +556,24 @@ Used in Settings → Carrier Contracting and wherever agent contracting status i
 | Alert — warning (orange) | Non-blocking issue, action required |
 | Alert — error (red) | Blocking issue, CTA disabled |
 | Alert — confirmed (green) | Status confirmed, no action needed |
+| Alert — compliance warning (amber) | Pre-emptive fraud/compliance warning (e.g. email address warning on Share Quote) |
 | Eligibility pass | Robot screen, no detail box |
 | Eligibility conditional | Robot screen, orange detail box |
 | Eligibility info | Robot screen, blue detail box |
 | Quoter active | Quoter visible and CTA accessible |
 | Quoter blocked | Quoter visible, CTA disabled, alert banner shown |
+| Quote form — incomplete | Fields partially filled, completion score < 100%, Get quote now enabled when threshold met |
+| Quote form — sufficient | Minimum fields completed, Get quote now enabled |
+| Quote result — coverage tab | Coverage slider active, premium is output |
+| Quote result — premium tab | Premium slider active, coverage is output |
+| Share Quote — unsent | Form filled, not yet sent |
+| Share Quote — sent | Email dispatched to client |
+| Pledge — pending | Agent on pledge page, has not agreed |
+| Pledge — agreed | Agent clicked "I Agree", application flow begins |
 | Agent profile — incomplete | Settings screen, fields empty on first load |
 | Agent profile — saved | Settings screen, fields populated |
+| Compensation — active | Payment processing normally |
+| Compensation — blocked | Payment on hold; reason and resolution shown |
+| Compensation — under investigation | Payment frozen; no self-serve resolution |
+| Data — fresh | Within refresh cadence, no staleness indicator needed |
+| Data — stale | Beyond refresh cadence or TruStage delay; "last refreshed" timestamp shown |
